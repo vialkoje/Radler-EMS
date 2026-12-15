@@ -143,6 +143,7 @@
    "bkw-lesen-mw",
    "netz-lesen-mw",
    "bat-lesen-mw",
+   "varta-mw",
    "wb-lesen-mw",
    "auto-lesen-mw",
    "auto-hand-mw",
@@ -1262,7 +1263,7 @@
   "id": "pv-lesen",
   "type": "function",
   "name": "Adapter pv: lesen (Vorlage)",
-  "func": "const GERAET = 'pv';\n// VORLAGE – Adapter: Messwerte lesen (GERAET steht in der ersten Zeile)\n// Hier wird beim Hackathon das echte Gerät angebunden. Siehe docs/geraete-adapter.md.\n//\n// Aufgabe: das Gerät abfragen (vorgeschaltet: HTTP-, Modbus- oder MQTT-Knoten) und die Werte in das\n// einheitliche Format bringen. Ausgang → Link „→ Messwerte“:\n//   msg.geraet = GERAET\n//   msg.quelle = 'geraet'\n//   msg.payload = { … } mit genau diesen Feldern (fehlende weglassen):\n//     pv:       { leistung_W }                                   (≥ 0)\n//     bkw:      { leistung_W, soc_pct? }                         Balkonkraftwerk: AC-Abgabe ≥ 0, Akku-SoC falls vorhanden\n//     netz:     { bezug_W }                                      (> 0 Bezug, < 0 Einspeisung)\n//     batterie: { soc_pct, leistung_W }                          (leistung_W > 0 Entladen, < 0 Laden)\n//     wallbox:  { leistung_W, status, ampere }                   status: getrennt | angesteckt | laedt | pausiert | stoerung\n//     auto:     { soc_pct }                                      (Ladestand des Autos, falls abrufbar)\n//     wp:       { leistung_W, status, aussen_C?, raum_C?, ww_C? }  status: aus | heizen | warmwasser | stoerung (ww_C = Warmwasser)\n//\n// Solange <GERÄT>_QUELLE nicht \"geraet\" ist, tut dieser Knoten nichts.\n\nconst QUELLE_VAR = { pv: 'PV_QUELLE', bkw: 'BKW_QUELLE', netz: 'NETZ_QUELLE', batterie: 'BATTERIE_QUELLE', wallbox: 'WALLBOX_QUELLE',\n    auto: 'AUTO_QUELLE', wp: 'WP_QUELLE' }[GERAET];\nif ((env.get(QUELLE_VAR) || 'simulator') !== 'geraet') {\n    node.status({ fill: 'grey', shape: 'ring', text: 'nicht aktiv (' + QUELLE_VAR + ' ≠ geraet)' });\n    return null;\n}\n\n// ▼▼▼ Hier die Antwort des Geräts (msg.payload) umrechnen ▼▼▼\nconst roh = msg.payload;\nconst werte = null; // z. B. { leistung_W: roh.P_PV }\n// ▲▲▲\n\nif (!werte) {\n    if (!context.get('gewarnt')) {\n        context.set('gewarnt', true);\n        node.warn(`${QUELLE_VAR}=geraet, aber der Adapter für ${GERAET} ist noch nicht umgesetzt`);\n    }\n    node.status({ fill: 'yellow', shape: 'ring', text: 'Adapter noch nicht umgesetzt' });\n    return null;\n}\nnode.status({ fill: 'green', shape: 'dot', text: JSON.stringify(werte).slice(0, 60) });\nreturn { geraet: GERAET, quelle: 'geraet', payload: werte };\n",
+  "func": "const GERAET = 'pv';\n// VORLAGE – Adapter: Messwerte lesen (GERAET steht in der ersten Zeile)\n// Hier wird beim Hackathon das echte Gerät angebunden. Siehe docs/geraete-adapter.md.\n//\n// Aufgabe: das Gerät abfragen (vorgeschaltet: HTTP-, Modbus- oder MQTT-Knoten) und die Werte in das\n// einheitliche Format bringen. Ausgang → Link „→ Messwerte“:\n//   msg.geraet = GERAET\n//   msg.quelle = 'geraet'\n//   msg.payload = { … } mit genau diesen Feldern (fehlende weglassen):\n//     pv:       { leistung_W }                                   (≥ 0)\n//     bkw:      { leistung_W, soc_pct? }                         Balkonkraftwerk: AC-Abgabe ≥ 0, Akku-SoC falls vorhanden\n//     netz:     { bezug_W }                                      (> 0 Bezug, < 0 Einspeisung)\n//     batterie: { soc_pct, leistung_W }                          (leistung_W > 0 Entladen, < 0 Laden)\n//     wallbox:  { leistung_W, status, ampere }                   status: getrennt | angesteckt | laedt | pausiert | stoerung\n//     auto:     { soc_pct }                                      (Ladestand des Autos, falls abrufbar)\n//     wp:       { leistung_W, status, aussen_C?, raum_C?, ww_C? }  status: aus | heizen | warmwasser | stoerung (ww_C = Warmwasser)\n//\n// Solange <GERÄT>_QUELLE nicht \"geraet\" ist, tut dieser Knoten nichts.\n\nconst QUELLE_VAR = { pv: 'PV_QUELLE', bkw: 'BKW_QUELLE', netz: 'NETZ_QUELLE', batterie: 'BATTERIE_QUELLE', wallbox: 'WALLBOX_QUELLE',\n    auto: 'AUTO_QUELLE', wp: 'WP_QUELLE' }[GERAET];\n// Ist für dieses Gerät ein fertiger Adapter gewählt (z. B. BATTERIE_ADAPTER = varta), tut die Vorlage nichts.\nconst ADAPTER_VAR = { batterie: 'BATTERIE_ADAPTER', netz: 'NETZ_ADAPTER' }[GERAET];\nif (ADAPTER_VAR && (env.get(ADAPTER_VAR) || 'vorlage') !== 'vorlage') {\n    node.status({ fill: 'grey', shape: 'ring', text: `${ADAPTER_VAR} = ${env.get(ADAPTER_VAR)}: Vorlage nicht aktiv` });\n    return null;\n}\nif ((env.get(QUELLE_VAR) || 'simulator') !== 'geraet') {\n    node.status({ fill: 'grey', shape: 'ring', text: 'nicht aktiv (' + QUELLE_VAR + ' ≠ geraet)' });\n    return null;\n}\n\n// ▼▼▼ Hier die Antwort des Geräts (msg.payload) umrechnen ▼▼▼\nconst roh = msg.payload;\nconst werte = null; // z. B. { leistung_W: roh.P_PV }\n// ▲▲▲\n\nif (!werte) {\n    if (!context.get('gewarnt')) {\n        context.set('gewarnt', true);\n        node.warn(`${QUELLE_VAR}=geraet, aber der Adapter für ${GERAET} ist noch nicht umgesetzt`);\n    }\n    node.status({ fill: 'yellow', shape: 'ring', text: 'Adapter noch nicht umgesetzt' });\n    return null;\n}\nnode.status({ fill: 'green', shape: 'dot', text: JSON.stringify(werte).slice(0, 60) });\nreturn { geraet: GERAET, quelle: 'geraet', payload: werte };\n",
   "outputs": 1,
   "timeout": 0,
   "noerr": 0,
@@ -1356,7 +1357,7 @@
   "id": "bkw-lesen",
   "type": "function",
   "name": "Adapter bkw: lesen (Vorlage)",
-  "func": "const GERAET = 'bkw';\n// VORLAGE – Adapter: Messwerte lesen (GERAET steht in der ersten Zeile)\n// Hier wird beim Hackathon das echte Gerät angebunden. Siehe docs/geraete-adapter.md.\n//\n// Aufgabe: das Gerät abfragen (vorgeschaltet: HTTP-, Modbus- oder MQTT-Knoten) und die Werte in das\n// einheitliche Format bringen. Ausgang → Link „→ Messwerte“:\n//   msg.geraet = GERAET\n//   msg.quelle = 'geraet'\n//   msg.payload = { … } mit genau diesen Feldern (fehlende weglassen):\n//     pv:       { leistung_W }                                   (≥ 0)\n//     bkw:      { leistung_W, soc_pct? }                         Balkonkraftwerk: AC-Abgabe ≥ 0, Akku-SoC falls vorhanden\n//     netz:     { bezug_W }                                      (> 0 Bezug, < 0 Einspeisung)\n//     batterie: { soc_pct, leistung_W }                          (leistung_W > 0 Entladen, < 0 Laden)\n//     wallbox:  { leistung_W, status, ampere }                   status: getrennt | angesteckt | laedt | pausiert | stoerung\n//     auto:     { soc_pct }                                      (Ladestand des Autos, falls abrufbar)\n//     wp:       { leistung_W, status, aussen_C?, raum_C?, ww_C? }  status: aus | heizen | warmwasser | stoerung (ww_C = Warmwasser)\n//\n// Solange <GERÄT>_QUELLE nicht \"geraet\" ist, tut dieser Knoten nichts.\n\nconst QUELLE_VAR = { pv: 'PV_QUELLE', bkw: 'BKW_QUELLE', netz: 'NETZ_QUELLE', batterie: 'BATTERIE_QUELLE', wallbox: 'WALLBOX_QUELLE',\n    auto: 'AUTO_QUELLE', wp: 'WP_QUELLE' }[GERAET];\nif ((env.get(QUELLE_VAR) || 'simulator') !== 'geraet') {\n    node.status({ fill: 'grey', shape: 'ring', text: 'nicht aktiv (' + QUELLE_VAR + ' ≠ geraet)' });\n    return null;\n}\n\n// ▼▼▼ Hier die Antwort des Geräts (msg.payload) umrechnen ▼▼▼\nconst roh = msg.payload;\nconst werte = null; // z. B. { leistung_W: roh.P_PV }\n// ▲▲▲\n\nif (!werte) {\n    if (!context.get('gewarnt')) {\n        context.set('gewarnt', true);\n        node.warn(`${QUELLE_VAR}=geraet, aber der Adapter für ${GERAET} ist noch nicht umgesetzt`);\n    }\n    node.status({ fill: 'yellow', shape: 'ring', text: 'Adapter noch nicht umgesetzt' });\n    return null;\n}\nnode.status({ fill: 'green', shape: 'dot', text: JSON.stringify(werte).slice(0, 60) });\nreturn { geraet: GERAET, quelle: 'geraet', payload: werte };\n",
+  "func": "const GERAET = 'bkw';\n// VORLAGE – Adapter: Messwerte lesen (GERAET steht in der ersten Zeile)\n// Hier wird beim Hackathon das echte Gerät angebunden. Siehe docs/geraete-adapter.md.\n//\n// Aufgabe: das Gerät abfragen (vorgeschaltet: HTTP-, Modbus- oder MQTT-Knoten) und die Werte in das\n// einheitliche Format bringen. Ausgang → Link „→ Messwerte“:\n//   msg.geraet = GERAET\n//   msg.quelle = 'geraet'\n//   msg.payload = { … } mit genau diesen Feldern (fehlende weglassen):\n//     pv:       { leistung_W }                                   (≥ 0)\n//     bkw:      { leistung_W, soc_pct? }                         Balkonkraftwerk: AC-Abgabe ≥ 0, Akku-SoC falls vorhanden\n//     netz:     { bezug_W }                                      (> 0 Bezug, < 0 Einspeisung)\n//     batterie: { soc_pct, leistung_W }                          (leistung_W > 0 Entladen, < 0 Laden)\n//     wallbox:  { leistung_W, status, ampere }                   status: getrennt | angesteckt | laedt | pausiert | stoerung\n//     auto:     { soc_pct }                                      (Ladestand des Autos, falls abrufbar)\n//     wp:       { leistung_W, status, aussen_C?, raum_C?, ww_C? }  status: aus | heizen | warmwasser | stoerung (ww_C = Warmwasser)\n//\n// Solange <GERÄT>_QUELLE nicht \"geraet\" ist, tut dieser Knoten nichts.\n\nconst QUELLE_VAR = { pv: 'PV_QUELLE', bkw: 'BKW_QUELLE', netz: 'NETZ_QUELLE', batterie: 'BATTERIE_QUELLE', wallbox: 'WALLBOX_QUELLE',\n    auto: 'AUTO_QUELLE', wp: 'WP_QUELLE' }[GERAET];\n// Ist für dieses Gerät ein fertiger Adapter gewählt (z. B. BATTERIE_ADAPTER = varta), tut die Vorlage nichts.\nconst ADAPTER_VAR = { batterie: 'BATTERIE_ADAPTER', netz: 'NETZ_ADAPTER' }[GERAET];\nif (ADAPTER_VAR && (env.get(ADAPTER_VAR) || 'vorlage') !== 'vorlage') {\n    node.status({ fill: 'grey', shape: 'ring', text: `${ADAPTER_VAR} = ${env.get(ADAPTER_VAR)}: Vorlage nicht aktiv` });\n    return null;\n}\nif ((env.get(QUELLE_VAR) || 'simulator') !== 'geraet') {\n    node.status({ fill: 'grey', shape: 'ring', text: 'nicht aktiv (' + QUELLE_VAR + ' ≠ geraet)' });\n    return null;\n}\n\n// ▼▼▼ Hier die Antwort des Geräts (msg.payload) umrechnen ▼▼▼\nconst roh = msg.payload;\nconst werte = null; // z. B. { leistung_W: roh.P_PV }\n// ▲▲▲\n\nif (!werte) {\n    if (!context.get('gewarnt')) {\n        context.set('gewarnt', true);\n        node.warn(`${QUELLE_VAR}=geraet, aber der Adapter für ${GERAET} ist noch nicht umgesetzt`);\n    }\n    node.status({ fill: 'yellow', shape: 'ring', text: 'Adapter noch nicht umgesetzt' });\n    return null;\n}\nnode.status({ fill: 'green', shape: 'dot', text: JSON.stringify(werte).slice(0, 60) });\nreturn { geraet: GERAET, quelle: 'geraet', payload: werte };\n",
   "outputs": 1,
   "timeout": 0,
   "noerr": 0,
@@ -1450,7 +1451,7 @@
   "id": "netz-lesen",
   "type": "function",
   "name": "Adapter netz: lesen (Vorlage)",
-  "func": "const GERAET = 'netz';\n// VORLAGE – Adapter: Messwerte lesen (GERAET steht in der ersten Zeile)\n// Hier wird beim Hackathon das echte Gerät angebunden. Siehe docs/geraete-adapter.md.\n//\n// Aufgabe: das Gerät abfragen (vorgeschaltet: HTTP-, Modbus- oder MQTT-Knoten) und die Werte in das\n// einheitliche Format bringen. Ausgang → Link „→ Messwerte“:\n//   msg.geraet = GERAET\n//   msg.quelle = 'geraet'\n//   msg.payload = { … } mit genau diesen Feldern (fehlende weglassen):\n//     pv:       { leistung_W }                                   (≥ 0)\n//     bkw:      { leistung_W, soc_pct? }                         Balkonkraftwerk: AC-Abgabe ≥ 0, Akku-SoC falls vorhanden\n//     netz:     { bezug_W }                                      (> 0 Bezug, < 0 Einspeisung)\n//     batterie: { soc_pct, leistung_W }                          (leistung_W > 0 Entladen, < 0 Laden)\n//     wallbox:  { leistung_W, status, ampere }                   status: getrennt | angesteckt | laedt | pausiert | stoerung\n//     auto:     { soc_pct }                                      (Ladestand des Autos, falls abrufbar)\n//     wp:       { leistung_W, status, aussen_C?, raum_C?, ww_C? }  status: aus | heizen | warmwasser | stoerung (ww_C = Warmwasser)\n//\n// Solange <GERÄT>_QUELLE nicht \"geraet\" ist, tut dieser Knoten nichts.\n\nconst QUELLE_VAR = { pv: 'PV_QUELLE', bkw: 'BKW_QUELLE', netz: 'NETZ_QUELLE', batterie: 'BATTERIE_QUELLE', wallbox: 'WALLBOX_QUELLE',\n    auto: 'AUTO_QUELLE', wp: 'WP_QUELLE' }[GERAET];\nif ((env.get(QUELLE_VAR) || 'simulator') !== 'geraet') {\n    node.status({ fill: 'grey', shape: 'ring', text: 'nicht aktiv (' + QUELLE_VAR + ' ≠ geraet)' });\n    return null;\n}\n\n// ▼▼▼ Hier die Antwort des Geräts (msg.payload) umrechnen ▼▼▼\nconst roh = msg.payload;\nconst werte = null; // z. B. { leistung_W: roh.P_PV }\n// ▲▲▲\n\nif (!werte) {\n    if (!context.get('gewarnt')) {\n        context.set('gewarnt', true);\n        node.warn(`${QUELLE_VAR}=geraet, aber der Adapter für ${GERAET} ist noch nicht umgesetzt`);\n    }\n    node.status({ fill: 'yellow', shape: 'ring', text: 'Adapter noch nicht umgesetzt' });\n    return null;\n}\nnode.status({ fill: 'green', shape: 'dot', text: JSON.stringify(werte).slice(0, 60) });\nreturn { geraet: GERAET, quelle: 'geraet', payload: werte };\n",
+  "func": "const GERAET = 'netz';\n// VORLAGE – Adapter: Messwerte lesen (GERAET steht in der ersten Zeile)\n// Hier wird beim Hackathon das echte Gerät angebunden. Siehe docs/geraete-adapter.md.\n//\n// Aufgabe: das Gerät abfragen (vorgeschaltet: HTTP-, Modbus- oder MQTT-Knoten) und die Werte in das\n// einheitliche Format bringen. Ausgang → Link „→ Messwerte“:\n//   msg.geraet = GERAET\n//   msg.quelle = 'geraet'\n//   msg.payload = { … } mit genau diesen Feldern (fehlende weglassen):\n//     pv:       { leistung_W }                                   (≥ 0)\n//     bkw:      { leistung_W, soc_pct? }                         Balkonkraftwerk: AC-Abgabe ≥ 0, Akku-SoC falls vorhanden\n//     netz:     { bezug_W }                                      (> 0 Bezug, < 0 Einspeisung)\n//     batterie: { soc_pct, leistung_W }                          (leistung_W > 0 Entladen, < 0 Laden)\n//     wallbox:  { leistung_W, status, ampere }                   status: getrennt | angesteckt | laedt | pausiert | stoerung\n//     auto:     { soc_pct }                                      (Ladestand des Autos, falls abrufbar)\n//     wp:       { leistung_W, status, aussen_C?, raum_C?, ww_C? }  status: aus | heizen | warmwasser | stoerung (ww_C = Warmwasser)\n//\n// Solange <GERÄT>_QUELLE nicht \"geraet\" ist, tut dieser Knoten nichts.\n\nconst QUELLE_VAR = { pv: 'PV_QUELLE', bkw: 'BKW_QUELLE', netz: 'NETZ_QUELLE', batterie: 'BATTERIE_QUELLE', wallbox: 'WALLBOX_QUELLE',\n    auto: 'AUTO_QUELLE', wp: 'WP_QUELLE' }[GERAET];\n// Ist für dieses Gerät ein fertiger Adapter gewählt (z. B. BATTERIE_ADAPTER = varta), tut die Vorlage nichts.\nconst ADAPTER_VAR = { batterie: 'BATTERIE_ADAPTER', netz: 'NETZ_ADAPTER' }[GERAET];\nif (ADAPTER_VAR && (env.get(ADAPTER_VAR) || 'vorlage') !== 'vorlage') {\n    node.status({ fill: 'grey', shape: 'ring', text: `${ADAPTER_VAR} = ${env.get(ADAPTER_VAR)}: Vorlage nicht aktiv` });\n    return null;\n}\nif ((env.get(QUELLE_VAR) || 'simulator') !== 'geraet') {\n    node.status({ fill: 'grey', shape: 'ring', text: 'nicht aktiv (' + QUELLE_VAR + ' ≠ geraet)' });\n    return null;\n}\n\n// ▼▼▼ Hier die Antwort des Geräts (msg.payload) umrechnen ▼▼▼\nconst roh = msg.payload;\nconst werte = null; // z. B. { leistung_W: roh.P_PV }\n// ▲▲▲\n\nif (!werte) {\n    if (!context.get('gewarnt')) {\n        context.set('gewarnt', true);\n        node.warn(`${QUELLE_VAR}=geraet, aber der Adapter für ${GERAET} ist noch nicht umgesetzt`);\n    }\n    node.status({ fill: 'yellow', shape: 'ring', text: 'Adapter noch nicht umgesetzt' });\n    return null;\n}\nnode.status({ fill: 'green', shape: 'dot', text: JSON.stringify(werte).slice(0, 60) });\nreturn { geraet: GERAET, quelle: 'geraet', payload: werte };\n",
   "outputs": 1,
   "timeout": 0,
   "noerr": 0,
@@ -1552,7 +1553,8 @@
   "libs": [],
   "wires": [
    [
-    "bat-bef-ad"
+    "bat-bef-ad",
+    "varta-bef"
    ]
   ],
   "x": 350,
@@ -1564,7 +1566,7 @@
   "id": "bat-bef-ad",
   "type": "function",
   "name": "Adapter batterie: senden (Vorlage)",
-  "func": "const GERAET = 'batterie';\n// VORLAGE – Adapter: Befehl ans Gerät senden (GERAET steht in der ersten Zeile)\n// Hier wird beim Hackathon das echte Gerät angebunden. Siehe docs/geraete-adapter.md.\n//\n// Eingang msg.befehl (nur, wenn <GERÄT>_QUELLE = geraet):\n//   batterie: { modus: 'eigenverbrauch' }\n//             { modus: 'laden', leistung_W }                        aus dem Netz laden\n//             { modus: 'begrenzt', max_laden_W, max_entladen_W }    null = keine Grenze, 0 = gesperrt\n//   wallbox:  { modus: 'frei' } | { modus: 'pause' } | { modus: 'strom', ampere }\n//   wp:       { sgready: 2|3, anhebung_K, ww_absenken }\n// Ausgang → HTTP-/Modbus-/MQTT-Knoten des Geräts.\n// Sicherheit: Gerät so einstellen, dass es ohne neuen Befehl nach einigen Minuten in den Normalbetrieb fällt\n// (Timeout), sonst bleibt bei einem Ausfall von Node-RED der letzte Befehl stehen.\n\nconst b = msg.befehl;\n\n// ▼▼▼ Hier den Befehl in Register/Anfrage des Geräts übersetzen ▼▼▼\nconst anfrage = null; // z. B. { payload: { value: b.max_laden_W, fc: 6, unitid: 1, address: 1234, quantity: 1 } }\n// ▲▲▲\n\nif (!anfrage) {\n    if (!context.get('gewarnt')) {\n        context.set('gewarnt', true);\n        node.warn(`Befehl für ${GERAET} kann nicht gesendet werden: Adapter noch nicht umgesetzt`);\n    }\n    node.status({ fill: 'yellow', shape: 'ring', text: 'Adapter noch nicht umgesetzt' });\n    return null;\n}\nnode.status({ fill: 'green', shape: 'dot', text: JSON.stringify(b).slice(0, 60) });\nreturn anfrage;\n",
+  "func": "const GERAET = 'batterie';\n// VORLAGE – Adapter: Befehl ans Gerät senden (GERAET steht in der ersten Zeile)\n// Hier wird beim Hackathon das echte Gerät angebunden. Siehe docs/geraete-adapter.md.\n//\n// Eingang msg.befehl (nur, wenn <GERÄT>_QUELLE = geraet):\n//   batterie: { modus: 'eigenverbrauch' }\n//             { modus: 'laden', leistung_W }                        aus dem Netz laden\n//             { modus: 'begrenzt', max_laden_W, max_entladen_W }    null = keine Grenze, 0 = gesperrt\n//   wallbox:  { modus: 'frei' } | { modus: 'pause' } | { modus: 'strom', ampere }\n//   wp:       { sgready: 2|3, anhebung_K, ww_absenken }\n// Ausgang → HTTP-/Modbus-/MQTT-Knoten des Geräts.\n// Sicherheit: Gerät so einstellen, dass es ohne neuen Befehl nach einigen Minuten in den Normalbetrieb fällt\n// (Timeout), sonst bleibt bei einem Ausfall von Node-RED der letzte Befehl stehen.\n\nconst ADAPTER_VAR = { batterie: 'BATTERIE_ADAPTER' }[GERAET];\nif (ADAPTER_VAR && (env.get(ADAPTER_VAR) || 'vorlage') !== 'vorlage') return null;   // fertiger Adapter gewählt\nconst b = msg.befehl;\n\n// ▼▼▼ Hier den Befehl in Register/Anfrage des Geräts übersetzen ▼▼▼\nconst anfrage = null; // z. B. { payload: { value: b.max_laden_W, fc: 6, unitid: 1, address: 1234, quantity: 1 } }\n// ▲▲▲\n\nif (!anfrage) {\n    if (!context.get('gewarnt')) {\n        context.set('gewarnt', true);\n        node.warn(`Befehl für ${GERAET} kann nicht gesendet werden: Adapter noch nicht umgesetzt`);\n    }\n    node.status({ fill: 'yellow', shape: 'ring', text: 'Adapter noch nicht umgesetzt' });\n    return null;\n}\nnode.status({ fill: 'green', shape: 'dot', text: JSON.stringify(b).slice(0, 60) });\nreturn anfrage;\n",
   "outputs": 1,
   "timeout": 0,
   "noerr": 0,
@@ -1642,7 +1644,7 @@
   "id": "bat-lesen",
   "type": "function",
   "name": "Adapter batterie: lesen (Vorlage)",
-  "func": "const GERAET = 'batterie';\n// VORLAGE – Adapter: Messwerte lesen (GERAET steht in der ersten Zeile)\n// Hier wird beim Hackathon das echte Gerät angebunden. Siehe docs/geraete-adapter.md.\n//\n// Aufgabe: das Gerät abfragen (vorgeschaltet: HTTP-, Modbus- oder MQTT-Knoten) und die Werte in das\n// einheitliche Format bringen. Ausgang → Link „→ Messwerte“:\n//   msg.geraet = GERAET\n//   msg.quelle = 'geraet'\n//   msg.payload = { … } mit genau diesen Feldern (fehlende weglassen):\n//     pv:       { leistung_W }                                   (≥ 0)\n//     bkw:      { leistung_W, soc_pct? }                         Balkonkraftwerk: AC-Abgabe ≥ 0, Akku-SoC falls vorhanden\n//     netz:     { bezug_W }                                      (> 0 Bezug, < 0 Einspeisung)\n//     batterie: { soc_pct, leistung_W }                          (leistung_W > 0 Entladen, < 0 Laden)\n//     wallbox:  { leistung_W, status, ampere }                   status: getrennt | angesteckt | laedt | pausiert | stoerung\n//     auto:     { soc_pct }                                      (Ladestand des Autos, falls abrufbar)\n//     wp:       { leistung_W, status, aussen_C?, raum_C?, ww_C? }  status: aus | heizen | warmwasser | stoerung (ww_C = Warmwasser)\n//\n// Solange <GERÄT>_QUELLE nicht \"geraet\" ist, tut dieser Knoten nichts.\n\nconst QUELLE_VAR = { pv: 'PV_QUELLE', bkw: 'BKW_QUELLE', netz: 'NETZ_QUELLE', batterie: 'BATTERIE_QUELLE', wallbox: 'WALLBOX_QUELLE',\n    auto: 'AUTO_QUELLE', wp: 'WP_QUELLE' }[GERAET];\nif ((env.get(QUELLE_VAR) || 'simulator') !== 'geraet') {\n    node.status({ fill: 'grey', shape: 'ring', text: 'nicht aktiv (' + QUELLE_VAR + ' ≠ geraet)' });\n    return null;\n}\n\n// ▼▼▼ Hier die Antwort des Geräts (msg.payload) umrechnen ▼▼▼\nconst roh = msg.payload;\nconst werte = null; // z. B. { leistung_W: roh.P_PV }\n// ▲▲▲\n\nif (!werte) {\n    if (!context.get('gewarnt')) {\n        context.set('gewarnt', true);\n        node.warn(`${QUELLE_VAR}=geraet, aber der Adapter für ${GERAET} ist noch nicht umgesetzt`);\n    }\n    node.status({ fill: 'yellow', shape: 'ring', text: 'Adapter noch nicht umgesetzt' });\n    return null;\n}\nnode.status({ fill: 'green', shape: 'dot', text: JSON.stringify(werte).slice(0, 60) });\nreturn { geraet: GERAET, quelle: 'geraet', payload: werte };\n",
+  "func": "const GERAET = 'batterie';\n// VORLAGE – Adapter: Messwerte lesen (GERAET steht in der ersten Zeile)\n// Hier wird beim Hackathon das echte Gerät angebunden. Siehe docs/geraete-adapter.md.\n//\n// Aufgabe: das Gerät abfragen (vorgeschaltet: HTTP-, Modbus- oder MQTT-Knoten) und die Werte in das\n// einheitliche Format bringen. Ausgang → Link „→ Messwerte“:\n//   msg.geraet = GERAET\n//   msg.quelle = 'geraet'\n//   msg.payload = { … } mit genau diesen Feldern (fehlende weglassen):\n//     pv:       { leistung_W }                                   (≥ 0)\n//     bkw:      { leistung_W, soc_pct? }                         Balkonkraftwerk: AC-Abgabe ≥ 0, Akku-SoC falls vorhanden\n//     netz:     { bezug_W }                                      (> 0 Bezug, < 0 Einspeisung)\n//     batterie: { soc_pct, leistung_W }                          (leistung_W > 0 Entladen, < 0 Laden)\n//     wallbox:  { leistung_W, status, ampere }                   status: getrennt | angesteckt | laedt | pausiert | stoerung\n//     auto:     { soc_pct }                                      (Ladestand des Autos, falls abrufbar)\n//     wp:       { leistung_W, status, aussen_C?, raum_C?, ww_C? }  status: aus | heizen | warmwasser | stoerung (ww_C = Warmwasser)\n//\n// Solange <GERÄT>_QUELLE nicht \"geraet\" ist, tut dieser Knoten nichts.\n\nconst QUELLE_VAR = { pv: 'PV_QUELLE', bkw: 'BKW_QUELLE', netz: 'NETZ_QUELLE', batterie: 'BATTERIE_QUELLE', wallbox: 'WALLBOX_QUELLE',\n    auto: 'AUTO_QUELLE', wp: 'WP_QUELLE' }[GERAET];\n// Ist für dieses Gerät ein fertiger Adapter gewählt (z. B. BATTERIE_ADAPTER = varta), tut die Vorlage nichts.\nconst ADAPTER_VAR = { batterie: 'BATTERIE_ADAPTER', netz: 'NETZ_ADAPTER' }[GERAET];\nif (ADAPTER_VAR && (env.get(ADAPTER_VAR) || 'vorlage') !== 'vorlage') {\n    node.status({ fill: 'grey', shape: 'ring', text: `${ADAPTER_VAR} = ${env.get(ADAPTER_VAR)}: Vorlage nicht aktiv` });\n    return null;\n}\nif ((env.get(QUELLE_VAR) || 'simulator') !== 'geraet') {\n    node.status({ fill: 'grey', shape: 'ring', text: 'nicht aktiv (' + QUELLE_VAR + ' ≠ geraet)' });\n    return null;\n}\n\n// ▼▼▼ Hier die Antwort des Geräts (msg.payload) umrechnen ▼▼▼\nconst roh = msg.payload;\nconst werte = null; // z. B. { leistung_W: roh.P_PV }\n// ▲▲▲\n\nif (!werte) {\n    if (!context.get('gewarnt')) {\n        context.set('gewarnt', true);\n        node.warn(`${QUELLE_VAR}=geraet, aber der Adapter für ${GERAET} ist noch nicht umgesetzt`);\n    }\n    node.status({ fill: 'yellow', shape: 'ring', text: 'Adapter noch nicht umgesetzt' });\n    return null;\n}\nnode.status({ fill: 'green', shape: 'dot', text: JSON.stringify(werte).slice(0, 60) });\nreturn { geraet: GERAET, quelle: 'geraet', payload: werte };\n",
   "outputs": 1,
   "timeout": 0,
   "noerr": 0,
@@ -1672,6 +1674,151 @@
   "y": 350,
   "z": "tab-batterie",
   "g": "grp-bat-ad"
+ },
+ {
+  "id": "grp-varta",
+  "type": "group",
+  "z": "tab-batterie",
+  "name": "Adapter VARTA (Modbus TCP)",
+  "info": "Host: VARTA_HOST, Unit: VARTA_UNIT. Registerliste und Vorzeichen: docs/geraete-adapter.md#varta-speicher",
+  "style": {
+   "label": true,
+   "stroke": "#7d8b86",
+   "fill": "#f4f6f5",
+   "fill-opacity": "0.6"
+  },
+  "nodes": [
+   "grp-varta-kom",
+   "varta-inj",
+   "varta",
+   "varta-mb",
+   "varta-mw",
+   "varta-bef"
+  ],
+  "x": 14,
+  "y": 460,
+  "w": 720,
+  "h": 290
+ },
+ {
+  "id": "grp-varta-kom",
+  "type": "comment",
+  "name": "Alle 10 s Register 1064–1078 lesen → Batterie (BATTERIE_ADAPTER = varta) und Netz (NETZ_ADAPTER = varta); Befehle nimmt der VARTA nicht an",
+  "info": "Host: VARTA_HOST, Unit: VARTA_UNIT. Registerliste und Vorzeichen: docs/geraete-adapter.md#varta-speicher",
+  "wires": [],
+  "x": 120,
+  "y": 500,
+  "z": "tab-batterie",
+  "g": "grp-varta"
+ },
+ {
+  "id": "varta-inj",
+  "type": "inject",
+  "name": "alle 10 s",
+  "props": [
+   {
+    "p": "topic",
+    "vt": "str"
+   }
+  ],
+  "repeat": "10",
+  "crontab": "",
+  "once": true,
+  "onceDelay": "12",
+  "topic": "",
+  "wires": [
+   [
+    "varta"
+   ]
+  ],
+  "x": 120,
+  "y": 560,
+  "z": "tab-batterie",
+  "g": "grp-varta"
+ },
+ {
+  "id": "varta",
+  "type": "function",
+  "name": "VARTA abfragen / auswerten",
+  "func": "// VARTA-Speicher (element, pulse, one, flex) über Modbus TCP lesen: Batterie und Netzzähler\n// Zwei Schritte in einem Knoten:\n//   msg.schritt fehlt     → Anfrage bauen (Ausgang 1 → Modbus-Getter „VARTA lesen“, dessen Antwort kommt mit\n//                            msg.schritt = 'antwort' zurück)\n//   msg.schritt = 'antwort' → Register auswerten (Ausgang 2 → Link „→ Messwerte“)\n// Register (Holding, Funktion 3, Unit VARTA_UNIT), wie die Community-Integrationen sie nutzen; am VARTA element\n// 18 kWh am 15.12.2026 geprüft (Ladestand, Leistung, Zustand, Netz, Kapazität):\n//   1064 Anzahl Module · 1065 Zustand · 1066 Wirkleistung (W, s16, > 0 Laden, < 0 Entladen) · 1067 Scheinleistung\n//   1068 Ladestand (%) · 1071 Kapazität (× 10 Wh) · 1074 / 1075 max. Entlade- / Ladeleistung (W, s16)\n//   1078 Netzleistung am VARTA-Zähler (W, s16; Vorzeichen VARTA_NETZ_VORZEICHEN)\n// Der VARTA nimmt keine Befehle an: Er regelt selbst auf Eigenverbrauch (siehe „Befehl verteilen“).\n// ─ Umgebung: BATTERIE_QUELLE = geraet und BATTERIE_ADAPTER = varta → Batterie vom VARTA,\n//             NETZ_QUELLE = geraet und NETZ_ADAPTER = varta → Netzleistung vom VARTA-Zähler,\n//             VARTA_UNIT (1), VARTA_NETZ_VORZEICHEN (1: Register > 0 = Bezug, −1: umgekehrt)\n\nconst START = 1064, ANZAHL = 15;\nconst batterie = env.get('BATTERIE_QUELLE') === 'geraet' && env.get('BATTERIE_ADAPTER') === 'varta';\nconst netz = env.get('NETZ_QUELLE') === 'geraet' && env.get('NETZ_ADAPTER') === 'varta';\n\nif (msg.schritt !== 'antwort') {\n    if (!batterie && !netz) {\n        node.status({ fill: 'grey', shape: 'ring', text: 'nicht aktiv (BATTERIE_ADAPTER/NETZ_ADAPTER ≠ varta)' });\n        return [null, null];\n    }\n    const unit = parseInt(env.get('VARTA_UNIT'), 10) || 1;\n    return [{ schritt: 'antwort', topic: 'varta', payload: { value: 0, fc: 3, unitid: unit, address: START, quantity: ANZAHL } }, null];\n}\n\nconst r = msg.payload;\nif (!Array.isArray(r) || r.length < ANZAHL) {\n    node.status({ fill: 'red', shape: 'ring', text: 'Antwort unvollständig' });\n    return [null, null];\n}\nconst reg = a => r[a - START];\nconst s16 = v => (v >= 32768 ? v - 65536 : v);\nconst soc = reg(1068);\nif (!(soc >= 0 && soc <= 100)) {\n    node.warn(`VARTA: unplausibler Ladestand ${soc} – Antwort verworfen`);\n    return [null, null];\n}\nconst ZUSTAND = { 0: 'beschäftigt', 1: 'Betrieb', 2: 'Laden', 3: 'Entladen', 4: 'Standby', 5: 'Fehler', 6: 'Service', 7: 'Inselbetrieb' };\nconst wirk = s16(reg(1066));                        // VARTA: > 0 Laden\nconst zustand = ZUSTAND[reg(1065)] || `Zustand ${reg(1065)}`;\nconst msgs = [];\nif (batterie) {\n    msgs.push({ geraet: 'batterie', quelle: 'geraet', payload: {\n        soc_pct: soc,\n        leistung_W: -wirk,                          // EMS: > 0 Entladen, < 0 Laden\n        zustand,\n        kapazitaet_Wh: reg(1071) * 10,\n        max_laden_W: s16(reg(1075)),\n        max_entladen_W: Math.abs(s16(reg(1074))),\n        module: reg(1064),\n    } });\n}\nconst vorzeichen = parseFloat(env.get('VARTA_NETZ_VORZEICHEN')) || 1;\nconst netzW = s16(reg(1078)) * vorzeichen;\nif (netz) msgs.push({ geraet: 'netz', quelle: 'geraet', payload: { bezug_W: netzW } });   // zuletzt: Hausbilanz\nnode.status({ fill: 'green', shape: 'dot',\n    text: `${soc} % · ${wirk > 0 ? 'lädt' : wirk < 0 ? 'entlädt' : 'ruht'} ${Math.abs(wirk)} W (${zustand}) · Netz ${netzW} W` });\nreturn [null, msgs.length ? msgs : null];\n",
+  "outputs": 2,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "wires": [
+   [
+    "varta-mb"
+   ],
+   [
+    "varta-mw"
+   ]
+  ],
+  "x": 350,
+  "y": 560,
+  "z": "tab-batterie",
+  "g": "grp-varta"
+ },
+ {
+  "id": "varta-mb",
+  "type": "modbus-flex-getter",
+  "name": "VARTA lesen",
+  "showStatusActivities": false,
+  "showErrors": true,
+  "showWarnings": true,
+  "logIOActivities": false,
+  "server": "modbus-varta",
+  "useIOFile": false,
+  "ioFile": "",
+  "useIOForPayload": false,
+  "emptyMsgOnFail": false,
+  "keepMsgProperties": true,
+  "delayOnStart": false,
+  "startDelayTime": "",
+  "wires": [
+   [
+    "varta"
+   ],
+   []
+  ],
+  "x": 580,
+  "y": 560,
+  "z": "tab-batterie",
+  "g": "grp-varta"
+ },
+ {
+  "id": "varta-mw",
+  "type": "link out",
+  "name": "→ Messwerte",
+  "mode": "link",
+  "links": [
+   "sys-mw-in"
+  ],
+  "wires": [],
+  "x": 580,
+  "y": 620,
+  "z": "tab-batterie",
+  "g": "grp-varta"
+ },
+ {
+  "id": "varta-bef",
+  "type": "function",
+  "name": "VARTA: Befehl (nur Anzeige)",
+  "func": "// Befehl an den VARTA: nicht umsetzbar\n// Der VARTA (element, pulse, one, flex) nimmt über Modbus keine Lade- oder Entladebefehle an und regelt immer selbst\n// auf Eigenverbrauch. Netzladen, Wasserlinie und „Akku entlädt nicht ins Auto“ bleiben deshalb Berechnung und\n// Protokoll (ems_ausfuehrung); hier wird der Befehl nur angezeigt. Einmal je Start steht ein Hinweis im Log.\n// ─ Eingang: msg.befehl vom Knoten „Befehl verteilen“ (nur bei BATTERIE_QUELLE = geraet)\n// ─ Umgebung: BATTERIE_ADAPTER (nur bei varta aktiv)\n\nif (env.get('BATTERIE_ADAPTER') !== 'varta') return null;\nconst b = msg.befehl || {};\nif (!context.get('gemeldet')) {\n    context.set('gemeldet', true);\n    node.warn('VARTA nimmt keine Befehle an: EMS-Befehle an die Batterie werden nur protokolliert');\n}\nconst kurz = b.modus === 'laden' ? `laden ${b.leistung_W} W`\n    : b.modus === 'begrenzt' ? `laden ≤ ${b.max_laden_W ?? '∞'}, entladen ≤ ${b.max_entladen_W ?? '∞'} W` : b.modus;\nnode.status({ fill: 'grey', shape: 'ring', text: `nicht umsetzbar (VARTA): ${kurz}` });\nreturn null;\n",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "wires": [
+   []
+  ],
+  "x": 350,
+  "y": 680,
+  "z": "tab-batterie",
+  "g": "grp-varta"
  },
  {
   "id": "tab-auto",
@@ -1822,7 +1969,7 @@
   "id": "wb-bef-ad",
   "type": "function",
   "name": "Adapter wallbox: senden (Vorlage)",
-  "func": "const GERAET = 'wallbox';\n// VORLAGE – Adapter: Befehl ans Gerät senden (GERAET steht in der ersten Zeile)\n// Hier wird beim Hackathon das echte Gerät angebunden. Siehe docs/geraete-adapter.md.\n//\n// Eingang msg.befehl (nur, wenn <GERÄT>_QUELLE = geraet):\n//   batterie: { modus: 'eigenverbrauch' }\n//             { modus: 'laden', leistung_W }                        aus dem Netz laden\n//             { modus: 'begrenzt', max_laden_W, max_entladen_W }    null = keine Grenze, 0 = gesperrt\n//   wallbox:  { modus: 'frei' } | { modus: 'pause' } | { modus: 'strom', ampere }\n//   wp:       { sgready: 2|3, anhebung_K, ww_absenken }\n// Ausgang → HTTP-/Modbus-/MQTT-Knoten des Geräts.\n// Sicherheit: Gerät so einstellen, dass es ohne neuen Befehl nach einigen Minuten in den Normalbetrieb fällt\n// (Timeout), sonst bleibt bei einem Ausfall von Node-RED der letzte Befehl stehen.\n\nconst b = msg.befehl;\n\n// ▼▼▼ Hier den Befehl in Register/Anfrage des Geräts übersetzen ▼▼▼\nconst anfrage = null; // z. B. { payload: { value: b.max_laden_W, fc: 6, unitid: 1, address: 1234, quantity: 1 } }\n// ▲▲▲\n\nif (!anfrage) {\n    if (!context.get('gewarnt')) {\n        context.set('gewarnt', true);\n        node.warn(`Befehl für ${GERAET} kann nicht gesendet werden: Adapter noch nicht umgesetzt`);\n    }\n    node.status({ fill: 'yellow', shape: 'ring', text: 'Adapter noch nicht umgesetzt' });\n    return null;\n}\nnode.status({ fill: 'green', shape: 'dot', text: JSON.stringify(b).slice(0, 60) });\nreturn anfrage;\n",
+  "func": "const GERAET = 'wallbox';\n// VORLAGE – Adapter: Befehl ans Gerät senden (GERAET steht in der ersten Zeile)\n// Hier wird beim Hackathon das echte Gerät angebunden. Siehe docs/geraete-adapter.md.\n//\n// Eingang msg.befehl (nur, wenn <GERÄT>_QUELLE = geraet):\n//   batterie: { modus: 'eigenverbrauch' }\n//             { modus: 'laden', leistung_W }                        aus dem Netz laden\n//             { modus: 'begrenzt', max_laden_W, max_entladen_W }    null = keine Grenze, 0 = gesperrt\n//   wallbox:  { modus: 'frei' } | { modus: 'pause' } | { modus: 'strom', ampere }\n//   wp:       { sgready: 2|3, anhebung_K, ww_absenken }\n// Ausgang → HTTP-/Modbus-/MQTT-Knoten des Geräts.\n// Sicherheit: Gerät so einstellen, dass es ohne neuen Befehl nach einigen Minuten in den Normalbetrieb fällt\n// (Timeout), sonst bleibt bei einem Ausfall von Node-RED der letzte Befehl stehen.\n\nconst ADAPTER_VAR = { batterie: 'BATTERIE_ADAPTER' }[GERAET];\nif (ADAPTER_VAR && (env.get(ADAPTER_VAR) || 'vorlage') !== 'vorlage') return null;   // fertiger Adapter gewählt\nconst b = msg.befehl;\n\n// ▼▼▼ Hier den Befehl in Register/Anfrage des Geräts übersetzen ▼▼▼\nconst anfrage = null; // z. B. { payload: { value: b.max_laden_W, fc: 6, unitid: 1, address: 1234, quantity: 1 } }\n// ▲▲▲\n\nif (!anfrage) {\n    if (!context.get('gewarnt')) {\n        context.set('gewarnt', true);\n        node.warn(`Befehl für ${GERAET} kann nicht gesendet werden: Adapter noch nicht umgesetzt`);\n    }\n    node.status({ fill: 'yellow', shape: 'ring', text: 'Adapter noch nicht umgesetzt' });\n    return null;\n}\nnode.status({ fill: 'green', shape: 'dot', text: JSON.stringify(b).slice(0, 60) });\nreturn anfrage;\n",
   "outputs": 1,
   "timeout": 0,
   "noerr": 0,
@@ -1900,7 +2047,7 @@
   "id": "wb-lesen",
   "type": "function",
   "name": "Adapter wallbox: lesen (Vorlage)",
-  "func": "const GERAET = 'wallbox';\n// VORLAGE – Adapter: Messwerte lesen (GERAET steht in der ersten Zeile)\n// Hier wird beim Hackathon das echte Gerät angebunden. Siehe docs/geraete-adapter.md.\n//\n// Aufgabe: das Gerät abfragen (vorgeschaltet: HTTP-, Modbus- oder MQTT-Knoten) und die Werte in das\n// einheitliche Format bringen. Ausgang → Link „→ Messwerte“:\n//   msg.geraet = GERAET\n//   msg.quelle = 'geraet'\n//   msg.payload = { … } mit genau diesen Feldern (fehlende weglassen):\n//     pv:       { leistung_W }                                   (≥ 0)\n//     bkw:      { leistung_W, soc_pct? }                         Balkonkraftwerk: AC-Abgabe ≥ 0, Akku-SoC falls vorhanden\n//     netz:     { bezug_W }                                      (> 0 Bezug, < 0 Einspeisung)\n//     batterie: { soc_pct, leistung_W }                          (leistung_W > 0 Entladen, < 0 Laden)\n//     wallbox:  { leistung_W, status, ampere }                   status: getrennt | angesteckt | laedt | pausiert | stoerung\n//     auto:     { soc_pct }                                      (Ladestand des Autos, falls abrufbar)\n//     wp:       { leistung_W, status, aussen_C?, raum_C?, ww_C? }  status: aus | heizen | warmwasser | stoerung (ww_C = Warmwasser)\n//\n// Solange <GERÄT>_QUELLE nicht \"geraet\" ist, tut dieser Knoten nichts.\n\nconst QUELLE_VAR = { pv: 'PV_QUELLE', bkw: 'BKW_QUELLE', netz: 'NETZ_QUELLE', batterie: 'BATTERIE_QUELLE', wallbox: 'WALLBOX_QUELLE',\n    auto: 'AUTO_QUELLE', wp: 'WP_QUELLE' }[GERAET];\nif ((env.get(QUELLE_VAR) || 'simulator') !== 'geraet') {\n    node.status({ fill: 'grey', shape: 'ring', text: 'nicht aktiv (' + QUELLE_VAR + ' ≠ geraet)' });\n    return null;\n}\n\n// ▼▼▼ Hier die Antwort des Geräts (msg.payload) umrechnen ▼▼▼\nconst roh = msg.payload;\nconst werte = null; // z. B. { leistung_W: roh.P_PV }\n// ▲▲▲\n\nif (!werte) {\n    if (!context.get('gewarnt')) {\n        context.set('gewarnt', true);\n        node.warn(`${QUELLE_VAR}=geraet, aber der Adapter für ${GERAET} ist noch nicht umgesetzt`);\n    }\n    node.status({ fill: 'yellow', shape: 'ring', text: 'Adapter noch nicht umgesetzt' });\n    return null;\n}\nnode.status({ fill: 'green', shape: 'dot', text: JSON.stringify(werte).slice(0, 60) });\nreturn { geraet: GERAET, quelle: 'geraet', payload: werte };\n",
+  "func": "const GERAET = 'wallbox';\n// VORLAGE – Adapter: Messwerte lesen (GERAET steht in der ersten Zeile)\n// Hier wird beim Hackathon das echte Gerät angebunden. Siehe docs/geraete-adapter.md.\n//\n// Aufgabe: das Gerät abfragen (vorgeschaltet: HTTP-, Modbus- oder MQTT-Knoten) und die Werte in das\n// einheitliche Format bringen. Ausgang → Link „→ Messwerte“:\n//   msg.geraet = GERAET\n//   msg.quelle = 'geraet'\n//   msg.payload = { … } mit genau diesen Feldern (fehlende weglassen):\n//     pv:       { leistung_W }                                   (≥ 0)\n//     bkw:      { leistung_W, soc_pct? }                         Balkonkraftwerk: AC-Abgabe ≥ 0, Akku-SoC falls vorhanden\n//     netz:     { bezug_W }                                      (> 0 Bezug, < 0 Einspeisung)\n//     batterie: { soc_pct, leistung_W }                          (leistung_W > 0 Entladen, < 0 Laden)\n//     wallbox:  { leistung_W, status, ampere }                   status: getrennt | angesteckt | laedt | pausiert | stoerung\n//     auto:     { soc_pct }                                      (Ladestand des Autos, falls abrufbar)\n//     wp:       { leistung_W, status, aussen_C?, raum_C?, ww_C? }  status: aus | heizen | warmwasser | stoerung (ww_C = Warmwasser)\n//\n// Solange <GERÄT>_QUELLE nicht \"geraet\" ist, tut dieser Knoten nichts.\n\nconst QUELLE_VAR = { pv: 'PV_QUELLE', bkw: 'BKW_QUELLE', netz: 'NETZ_QUELLE', batterie: 'BATTERIE_QUELLE', wallbox: 'WALLBOX_QUELLE',\n    auto: 'AUTO_QUELLE', wp: 'WP_QUELLE' }[GERAET];\n// Ist für dieses Gerät ein fertiger Adapter gewählt (z. B. BATTERIE_ADAPTER = varta), tut die Vorlage nichts.\nconst ADAPTER_VAR = { batterie: 'BATTERIE_ADAPTER', netz: 'NETZ_ADAPTER' }[GERAET];\nif (ADAPTER_VAR && (env.get(ADAPTER_VAR) || 'vorlage') !== 'vorlage') {\n    node.status({ fill: 'grey', shape: 'ring', text: `${ADAPTER_VAR} = ${env.get(ADAPTER_VAR)}: Vorlage nicht aktiv` });\n    return null;\n}\nif ((env.get(QUELLE_VAR) || 'simulator') !== 'geraet') {\n    node.status({ fill: 'grey', shape: 'ring', text: 'nicht aktiv (' + QUELLE_VAR + ' ≠ geraet)' });\n    return null;\n}\n\n// ▼▼▼ Hier die Antwort des Geräts (msg.payload) umrechnen ▼▼▼\nconst roh = msg.payload;\nconst werte = null; // z. B. { leistung_W: roh.P_PV }\n// ▲▲▲\n\nif (!werte) {\n    if (!context.get('gewarnt')) {\n        context.set('gewarnt', true);\n        node.warn(`${QUELLE_VAR}=geraet, aber der Adapter für ${GERAET} ist noch nicht umgesetzt`);\n    }\n    node.status({ fill: 'yellow', shape: 'ring', text: 'Adapter noch nicht umgesetzt' });\n    return null;\n}\nnode.status({ fill: 'green', shape: 'dot', text: JSON.stringify(werte).slice(0, 60) });\nreturn { geraet: GERAET, quelle: 'geraet', payload: werte };\n",
   "outputs": 1,
   "timeout": 0,
   "noerr": 0,
@@ -1994,7 +2141,7 @@
   "id": "auto-lesen",
   "type": "function",
   "name": "Adapter auto: lesen (Vorlage)",
-  "func": "const GERAET = 'auto';\n// VORLAGE – Adapter: Messwerte lesen (GERAET steht in der ersten Zeile)\n// Hier wird beim Hackathon das echte Gerät angebunden. Siehe docs/geraete-adapter.md.\n//\n// Aufgabe: das Gerät abfragen (vorgeschaltet: HTTP-, Modbus- oder MQTT-Knoten) und die Werte in das\n// einheitliche Format bringen. Ausgang → Link „→ Messwerte“:\n//   msg.geraet = GERAET\n//   msg.quelle = 'geraet'\n//   msg.payload = { … } mit genau diesen Feldern (fehlende weglassen):\n//     pv:       { leistung_W }                                   (≥ 0)\n//     bkw:      { leistung_W, soc_pct? }                         Balkonkraftwerk: AC-Abgabe ≥ 0, Akku-SoC falls vorhanden\n//     netz:     { bezug_W }                                      (> 0 Bezug, < 0 Einspeisung)\n//     batterie: { soc_pct, leistung_W }                          (leistung_W > 0 Entladen, < 0 Laden)\n//     wallbox:  { leistung_W, status, ampere }                   status: getrennt | angesteckt | laedt | pausiert | stoerung\n//     auto:     { soc_pct }                                      (Ladestand des Autos, falls abrufbar)\n//     wp:       { leistung_W, status, aussen_C?, raum_C?, ww_C? }  status: aus | heizen | warmwasser | stoerung (ww_C = Warmwasser)\n//\n// Solange <GERÄT>_QUELLE nicht \"geraet\" ist, tut dieser Knoten nichts.\n\nconst QUELLE_VAR = { pv: 'PV_QUELLE', bkw: 'BKW_QUELLE', netz: 'NETZ_QUELLE', batterie: 'BATTERIE_QUELLE', wallbox: 'WALLBOX_QUELLE',\n    auto: 'AUTO_QUELLE', wp: 'WP_QUELLE' }[GERAET];\nif ((env.get(QUELLE_VAR) || 'simulator') !== 'geraet') {\n    node.status({ fill: 'grey', shape: 'ring', text: 'nicht aktiv (' + QUELLE_VAR + ' ≠ geraet)' });\n    return null;\n}\n\n// ▼▼▼ Hier die Antwort des Geräts (msg.payload) umrechnen ▼▼▼\nconst roh = msg.payload;\nconst werte = null; // z. B. { leistung_W: roh.P_PV }\n// ▲▲▲\n\nif (!werte) {\n    if (!context.get('gewarnt')) {\n        context.set('gewarnt', true);\n        node.warn(`${QUELLE_VAR}=geraet, aber der Adapter für ${GERAET} ist noch nicht umgesetzt`);\n    }\n    node.status({ fill: 'yellow', shape: 'ring', text: 'Adapter noch nicht umgesetzt' });\n    return null;\n}\nnode.status({ fill: 'green', shape: 'dot', text: JSON.stringify(werte).slice(0, 60) });\nreturn { geraet: GERAET, quelle: 'geraet', payload: werte };\n",
+  "func": "const GERAET = 'auto';\n// VORLAGE – Adapter: Messwerte lesen (GERAET steht in der ersten Zeile)\n// Hier wird beim Hackathon das echte Gerät angebunden. Siehe docs/geraete-adapter.md.\n//\n// Aufgabe: das Gerät abfragen (vorgeschaltet: HTTP-, Modbus- oder MQTT-Knoten) und die Werte in das\n// einheitliche Format bringen. Ausgang → Link „→ Messwerte“:\n//   msg.geraet = GERAET\n//   msg.quelle = 'geraet'\n//   msg.payload = { … } mit genau diesen Feldern (fehlende weglassen):\n//     pv:       { leistung_W }                                   (≥ 0)\n//     bkw:      { leistung_W, soc_pct? }                         Balkonkraftwerk: AC-Abgabe ≥ 0, Akku-SoC falls vorhanden\n//     netz:     { bezug_W }                                      (> 0 Bezug, < 0 Einspeisung)\n//     batterie: { soc_pct, leistung_W }                          (leistung_W > 0 Entladen, < 0 Laden)\n//     wallbox:  { leistung_W, status, ampere }                   status: getrennt | angesteckt | laedt | pausiert | stoerung\n//     auto:     { soc_pct }                                      (Ladestand des Autos, falls abrufbar)\n//     wp:       { leistung_W, status, aussen_C?, raum_C?, ww_C? }  status: aus | heizen | warmwasser | stoerung (ww_C = Warmwasser)\n//\n// Solange <GERÄT>_QUELLE nicht \"geraet\" ist, tut dieser Knoten nichts.\n\nconst QUELLE_VAR = { pv: 'PV_QUELLE', bkw: 'BKW_QUELLE', netz: 'NETZ_QUELLE', batterie: 'BATTERIE_QUELLE', wallbox: 'WALLBOX_QUELLE',\n    auto: 'AUTO_QUELLE', wp: 'WP_QUELLE' }[GERAET];\n// Ist für dieses Gerät ein fertiger Adapter gewählt (z. B. BATTERIE_ADAPTER = varta), tut die Vorlage nichts.\nconst ADAPTER_VAR = { batterie: 'BATTERIE_ADAPTER', netz: 'NETZ_ADAPTER' }[GERAET];\nif (ADAPTER_VAR && (env.get(ADAPTER_VAR) || 'vorlage') !== 'vorlage') {\n    node.status({ fill: 'grey', shape: 'ring', text: `${ADAPTER_VAR} = ${env.get(ADAPTER_VAR)}: Vorlage nicht aktiv` });\n    return null;\n}\nif ((env.get(QUELLE_VAR) || 'simulator') !== 'geraet') {\n    node.status({ fill: 'grey', shape: 'ring', text: 'nicht aktiv (' + QUELLE_VAR + ' ≠ geraet)' });\n    return null;\n}\n\n// ▼▼▼ Hier die Antwort des Geräts (msg.payload) umrechnen ▼▼▼\nconst roh = msg.payload;\nconst werte = null; // z. B. { leistung_W: roh.P_PV }\n// ▲▲▲\n\nif (!werte) {\n    if (!context.get('gewarnt')) {\n        context.set('gewarnt', true);\n        node.warn(`${QUELLE_VAR}=geraet, aber der Adapter für ${GERAET} ist noch nicht umgesetzt`);\n    }\n    node.status({ fill: 'yellow', shape: 'ring', text: 'Adapter noch nicht umgesetzt' });\n    return null;\n}\nnode.status({ fill: 'green', shape: 'dot', text: JSON.stringify(werte).slice(0, 60) });\nreturn { geraet: GERAET, quelle: 'geraet', payload: werte };\n",
   "outputs": 1,
   "timeout": 0,
   "noerr": 0,
@@ -2296,7 +2443,7 @@
   "id": "wp-bef-ad",
   "type": "function",
   "name": "Adapter wp: senden (Vorlage)",
-  "func": "const GERAET = 'wp';\n// VORLAGE – Adapter: Befehl ans Gerät senden (GERAET steht in der ersten Zeile)\n// Hier wird beim Hackathon das echte Gerät angebunden. Siehe docs/geraete-adapter.md.\n//\n// Eingang msg.befehl (nur, wenn <GERÄT>_QUELLE = geraet):\n//   batterie: { modus: 'eigenverbrauch' }\n//             { modus: 'laden', leistung_W }                        aus dem Netz laden\n//             { modus: 'begrenzt', max_laden_W, max_entladen_W }    null = keine Grenze, 0 = gesperrt\n//   wallbox:  { modus: 'frei' } | { modus: 'pause' } | { modus: 'strom', ampere }\n//   wp:       { sgready: 2|3, anhebung_K, ww_absenken }\n// Ausgang → HTTP-/Modbus-/MQTT-Knoten des Geräts.\n// Sicherheit: Gerät so einstellen, dass es ohne neuen Befehl nach einigen Minuten in den Normalbetrieb fällt\n// (Timeout), sonst bleibt bei einem Ausfall von Node-RED der letzte Befehl stehen.\n\nconst b = msg.befehl;\n\n// ▼▼▼ Hier den Befehl in Register/Anfrage des Geräts übersetzen ▼▼▼\nconst anfrage = null; // z. B. { payload: { value: b.max_laden_W, fc: 6, unitid: 1, address: 1234, quantity: 1 } }\n// ▲▲▲\n\nif (!anfrage) {\n    if (!context.get('gewarnt')) {\n        context.set('gewarnt', true);\n        node.warn(`Befehl für ${GERAET} kann nicht gesendet werden: Adapter noch nicht umgesetzt`);\n    }\n    node.status({ fill: 'yellow', shape: 'ring', text: 'Adapter noch nicht umgesetzt' });\n    return null;\n}\nnode.status({ fill: 'green', shape: 'dot', text: JSON.stringify(b).slice(0, 60) });\nreturn anfrage;\n",
+  "func": "const GERAET = 'wp';\n// VORLAGE – Adapter: Befehl ans Gerät senden (GERAET steht in der ersten Zeile)\n// Hier wird beim Hackathon das echte Gerät angebunden. Siehe docs/geraete-adapter.md.\n//\n// Eingang msg.befehl (nur, wenn <GERÄT>_QUELLE = geraet):\n//   batterie: { modus: 'eigenverbrauch' }\n//             { modus: 'laden', leistung_W }                        aus dem Netz laden\n//             { modus: 'begrenzt', max_laden_W, max_entladen_W }    null = keine Grenze, 0 = gesperrt\n//   wallbox:  { modus: 'frei' } | { modus: 'pause' } | { modus: 'strom', ampere }\n//   wp:       { sgready: 2|3, anhebung_K, ww_absenken }\n// Ausgang → HTTP-/Modbus-/MQTT-Knoten des Geräts.\n// Sicherheit: Gerät so einstellen, dass es ohne neuen Befehl nach einigen Minuten in den Normalbetrieb fällt\n// (Timeout), sonst bleibt bei einem Ausfall von Node-RED der letzte Befehl stehen.\n\nconst ADAPTER_VAR = { batterie: 'BATTERIE_ADAPTER' }[GERAET];\nif (ADAPTER_VAR && (env.get(ADAPTER_VAR) || 'vorlage') !== 'vorlage') return null;   // fertiger Adapter gewählt\nconst b = msg.befehl;\n\n// ▼▼▼ Hier den Befehl in Register/Anfrage des Geräts übersetzen ▼▼▼\nconst anfrage = null; // z. B. { payload: { value: b.max_laden_W, fc: 6, unitid: 1, address: 1234, quantity: 1 } }\n// ▲▲▲\n\nif (!anfrage) {\n    if (!context.get('gewarnt')) {\n        context.set('gewarnt', true);\n        node.warn(`Befehl für ${GERAET} kann nicht gesendet werden: Adapter noch nicht umgesetzt`);\n    }\n    node.status({ fill: 'yellow', shape: 'ring', text: 'Adapter noch nicht umgesetzt' });\n    return null;\n}\nnode.status({ fill: 'green', shape: 'dot', text: JSON.stringify(b).slice(0, 60) });\nreturn anfrage;\n",
   "outputs": 1,
   "timeout": 0,
   "noerr": 0,
@@ -2374,7 +2521,7 @@
   "id": "wp-lesen",
   "type": "function",
   "name": "Adapter wp: lesen (Vorlage)",
-  "func": "const GERAET = 'wp';\n// VORLAGE – Adapter: Messwerte lesen (GERAET steht in der ersten Zeile)\n// Hier wird beim Hackathon das echte Gerät angebunden. Siehe docs/geraete-adapter.md.\n//\n// Aufgabe: das Gerät abfragen (vorgeschaltet: HTTP-, Modbus- oder MQTT-Knoten) und die Werte in das\n// einheitliche Format bringen. Ausgang → Link „→ Messwerte“:\n//   msg.geraet = GERAET\n//   msg.quelle = 'geraet'\n//   msg.payload = { … } mit genau diesen Feldern (fehlende weglassen):\n//     pv:       { leistung_W }                                   (≥ 0)\n//     bkw:      { leistung_W, soc_pct? }                         Balkonkraftwerk: AC-Abgabe ≥ 0, Akku-SoC falls vorhanden\n//     netz:     { bezug_W }                                      (> 0 Bezug, < 0 Einspeisung)\n//     batterie: { soc_pct, leistung_W }                          (leistung_W > 0 Entladen, < 0 Laden)\n//     wallbox:  { leistung_W, status, ampere }                   status: getrennt | angesteckt | laedt | pausiert | stoerung\n//     auto:     { soc_pct }                                      (Ladestand des Autos, falls abrufbar)\n//     wp:       { leistung_W, status, aussen_C?, raum_C?, ww_C? }  status: aus | heizen | warmwasser | stoerung (ww_C = Warmwasser)\n//\n// Solange <GERÄT>_QUELLE nicht \"geraet\" ist, tut dieser Knoten nichts.\n\nconst QUELLE_VAR = { pv: 'PV_QUELLE', bkw: 'BKW_QUELLE', netz: 'NETZ_QUELLE', batterie: 'BATTERIE_QUELLE', wallbox: 'WALLBOX_QUELLE',\n    auto: 'AUTO_QUELLE', wp: 'WP_QUELLE' }[GERAET];\nif ((env.get(QUELLE_VAR) || 'simulator') !== 'geraet') {\n    node.status({ fill: 'grey', shape: 'ring', text: 'nicht aktiv (' + QUELLE_VAR + ' ≠ geraet)' });\n    return null;\n}\n\n// ▼▼▼ Hier die Antwort des Geräts (msg.payload) umrechnen ▼▼▼\nconst roh = msg.payload;\nconst werte = null; // z. B. { leistung_W: roh.P_PV }\n// ▲▲▲\n\nif (!werte) {\n    if (!context.get('gewarnt')) {\n        context.set('gewarnt', true);\n        node.warn(`${QUELLE_VAR}=geraet, aber der Adapter für ${GERAET} ist noch nicht umgesetzt`);\n    }\n    node.status({ fill: 'yellow', shape: 'ring', text: 'Adapter noch nicht umgesetzt' });\n    return null;\n}\nnode.status({ fill: 'green', shape: 'dot', text: JSON.stringify(werte).slice(0, 60) });\nreturn { geraet: GERAET, quelle: 'geraet', payload: werte };\n",
+  "func": "const GERAET = 'wp';\n// VORLAGE – Adapter: Messwerte lesen (GERAET steht in der ersten Zeile)\n// Hier wird beim Hackathon das echte Gerät angebunden. Siehe docs/geraete-adapter.md.\n//\n// Aufgabe: das Gerät abfragen (vorgeschaltet: HTTP-, Modbus- oder MQTT-Knoten) und die Werte in das\n// einheitliche Format bringen. Ausgang → Link „→ Messwerte“:\n//   msg.geraet = GERAET\n//   msg.quelle = 'geraet'\n//   msg.payload = { … } mit genau diesen Feldern (fehlende weglassen):\n//     pv:       { leistung_W }                                   (≥ 0)\n//     bkw:      { leistung_W, soc_pct? }                         Balkonkraftwerk: AC-Abgabe ≥ 0, Akku-SoC falls vorhanden\n//     netz:     { bezug_W }                                      (> 0 Bezug, < 0 Einspeisung)\n//     batterie: { soc_pct, leistung_W }                          (leistung_W > 0 Entladen, < 0 Laden)\n//     wallbox:  { leistung_W, status, ampere }                   status: getrennt | angesteckt | laedt | pausiert | stoerung\n//     auto:     { soc_pct }                                      (Ladestand des Autos, falls abrufbar)\n//     wp:       { leistung_W, status, aussen_C?, raum_C?, ww_C? }  status: aus | heizen | warmwasser | stoerung (ww_C = Warmwasser)\n//\n// Solange <GERÄT>_QUELLE nicht \"geraet\" ist, tut dieser Knoten nichts.\n\nconst QUELLE_VAR = { pv: 'PV_QUELLE', bkw: 'BKW_QUELLE', netz: 'NETZ_QUELLE', batterie: 'BATTERIE_QUELLE', wallbox: 'WALLBOX_QUELLE',\n    auto: 'AUTO_QUELLE', wp: 'WP_QUELLE' }[GERAET];\n// Ist für dieses Gerät ein fertiger Adapter gewählt (z. B. BATTERIE_ADAPTER = varta), tut die Vorlage nichts.\nconst ADAPTER_VAR = { batterie: 'BATTERIE_ADAPTER', netz: 'NETZ_ADAPTER' }[GERAET];\nif (ADAPTER_VAR && (env.get(ADAPTER_VAR) || 'vorlage') !== 'vorlage') {\n    node.status({ fill: 'grey', shape: 'ring', text: `${ADAPTER_VAR} = ${env.get(ADAPTER_VAR)}: Vorlage nicht aktiv` });\n    return null;\n}\nif ((env.get(QUELLE_VAR) || 'simulator') !== 'geraet') {\n    node.status({ fill: 'grey', shape: 'ring', text: 'nicht aktiv (' + QUELLE_VAR + ' ≠ geraet)' });\n    return null;\n}\n\n// ▼▼▼ Hier die Antwort des Geräts (msg.payload) umrechnen ▼▼▼\nconst roh = msg.payload;\nconst werte = null; // z. B. { leistung_W: roh.P_PV }\n// ▲▲▲\n\nif (!werte) {\n    if (!context.get('gewarnt')) {\n        context.set('gewarnt', true);\n        node.warn(`${QUELLE_VAR}=geraet, aber der Adapter für ${GERAET} ist noch nicht umgesetzt`);\n    }\n    node.status({ fill: 'yellow', shape: 'ring', text: 'Adapter noch nicht umgesetzt' });\n    return null;\n}\nnode.status({ fill: 'green', shape: 'dot', text: JSON.stringify(werte).slice(0, 60) });\nreturn { geraet: GERAET, quelle: 'geraet', payload: werte };\n",
   "outputs": 1,
   "timeout": 0,
   "noerr": 0,
@@ -3053,6 +3200,35 @@
   "y": 140,
   "z": "tab-sim",
   "g": "grp-sim"
+ },
+ {
+  "id": "modbus-varta",
+  "type": "modbus-client",
+  "name": "VARTA",
+  "clienttype": "tcp",
+  "bufferCommands": true,
+  "stateLogEnabled": false,
+  "queueLogEnabled": false,
+  "failureLogEnabled": true,
+  "tcpHost": "${VARTA_HOST}",
+  "tcpPort": "502",
+  "tcpType": "DEFAULT",
+  "serialPort": "/dev/ttyUSB",
+  "serialType": "RTU-BUFFERD",
+  "serialBaudrate": "9600",
+  "serialDatabits": "8",
+  "serialStopbits": "1",
+  "serialParity": "none",
+  "serialConnectionDelay": "100",
+  "serialAsciiResponseStartDelimiter": "0x3A",
+  "unit_id": "1",
+  "commandDelay": "1",
+  "clientTimeout": "3000",
+  "reconnectOnTimeout": true,
+  "reconnectTimeout": "2000",
+  "parallelUnitIdsAllowed": true,
+  "showWarnings": true,
+  "showLogs": true
  },
  {
   "id": "influx-radler",

@@ -110,6 +110,36 @@ Im Editor „Palette verwalten“, oder auf dem Pi in `~/.node-red`: `npm instal
 | `node-red-contrib-ocpp` | Wallboxen mit OCPP (Node-RED als Zentrale) |
 | eingebaut: `http request`, `mqtt in/out` | HTTP/JSON-Geräte, Shelly, Tasmota, evcc, Zigbee2MQTT |
 
+## Fertige Adapter
+
+### VARTA-Speicher
+
+VARTA element, pulse, one und flex lassen sich lokal über **Modbus TCP** (Port 502, Unit 1) lesen, ohne Cloud und
+ohne Zugangsdaten. Gruppe „Adapter VARTA (Modbus TCP)“ im Tab „🔋 PV-Batterie“, alle 10 s:
+
+| Einstellung | Wert |
+|---|---|
+| `BATTERIE_QUELLE` / `BATTERIE_ADAPTER` | `geraet` / `varta`: Ladestand und Leistung vom VARTA |
+| `NETZ_QUELLE` / `NETZ_ADAPTER` | `geraet` / `varta`: Netzleistung vom Zähler des VARTA (er misst den Netzanschluss ohnehin) |
+| `VARTA_HOST`, `VARTA_UNIT` | Adresse des Speichers (im Router fest vergeben), Unit-ID (1) |
+| `VARTA_NETZ_VORZEICHEN` | `1`: Register 1078 > 0 ist Bezug; `-1`, wenn es sich umgekehrt zeigt |
+
+| Register (Holding, Funktion 3) | Inhalt | im EMS |
+|---|---|---|
+| 1064 | Anzahl Batteriemodule | `batterie.module` |
+| 1065 | Zustand (0 beschäftigt, 1 Betrieb, 2 Laden, 3 Entladen, 4 Standby, 5 Fehler, 6 Service, 7 Inselbetrieb) | `batterie.zustand` |
+| 1066 | Wirkleistung in W, s16, **> 0 Laden** | `batterie.leistung_W` mit umgedrehtem Vorzeichen |
+| 1068 | Ladestand in % | `batterie.soc_pct` |
+| 1071 | Kapazität in 10 Wh | `batterie.kapazitaet_Wh` |
+| 1074 / 1075 | max. Entlade- / Ladeleistung in W, s16 | `batterie.max_entladen_W` / `max_laden_W` |
+| 1078 | Netzleistung am VARTA-Zähler in W, s16 | `netz.bezug_W` (× `VARTA_NETZ_VORZEICHEN`) |
+
+Die Belegung stammt aus Community-Integrationen und ist am VARTA element 18 kWh geprüft (15.12.2026: 10 %, −414 W
+beim Entladen, Zustand 3, 1761 × 10 Wh). **Steuern lässt sich der VARTA nicht:** Er regelt immer selbst auf
+Eigenverbrauch. Befehle des EMS zeigt der Knoten „VARTA: Befehl (nur Anzeige)“ nur an; Netzladen, Wasserlinie und
+„Akku entlädt nicht ins Auto“ bleiben für diesen Akku Berechnung und Protokoll. Das Vorzeichen der Netzleistung bei
+Einspeisung einmal an einem sonnigen Tag prüfen (Grafana „Energie“, Netz negativ bei Einspeisung).
+
 ## Lehren aus Haus-EMS (Fehler, die dort im Betrieb aufgetreten sind)
 
 | Regel für den Adapter | Was in Haus-EMS passiert ist |

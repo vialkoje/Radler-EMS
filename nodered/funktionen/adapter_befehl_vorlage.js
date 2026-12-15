@@ -11,6 +11,8 @@
 // Sicherheit: Gerät so einstellen, dass es ohne neuen Befehl nach einigen Minuten in den Normalbetrieb fällt
 // (Timeout), sonst bleibt bei einem Ausfall von Node-RED der letzte Befehl stehen.
 
+const ADAPTER_VAR = { batterie: 'BATTERIE_ADAPTER' }[GERAET];
+if (ADAPTER_VAR && (env.get(ADAPTER_VAR) || 'vorlage') !== 'vorlage') return null;   // fertiger Adapter gewählt
 const b = msg.befehl;
 
 // ▼▼▼ Hier den Befehl in Register/Anfrage des Geräts übersetzen ▼▼▼

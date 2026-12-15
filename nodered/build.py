@@ -129,6 +129,13 @@ class Gruppe:
 
 def bauen():
     f = Flows()
+    f.config.append({"id": "modbus-varta", "type": "modbus-client", "name": "VARTA", "clienttype": "tcp",
+                     "bufferCommands": True, "stateLogEnabled": False, "queueLogEnabled": False, "failureLogEnabled": True,
+                     "tcpHost": "${VARTA_HOST}", "tcpPort": "502", "tcpType": "DEFAULT", "serialPort": "/dev/ttyUSB",
+                     "serialType": "RTU-BUFFERD", "serialBaudrate": "9600", "serialDatabits": "8", "serialStopbits": "1",
+                     "serialParity": "none", "serialConnectionDelay": "100", "serialAsciiResponseStartDelimiter": "0x3A",
+                     "unit_id": "1", "commandDelay": "1", "clientTimeout": "3000", "reconnectOnTimeout": True,
+                     "reconnectTimeout": "2000", "parallelUnitIdsAllowed": True, "showWarnings": True, "showLogs": True})
     f.config.append({"id": "influx-radler", "type": "influxdb", "hostname": "127.0.0.1", "port": "8086",
                      "protocol": "http", "database": "database", "name": "InfluxDB Radler-EMS", "usetls": False,
                      "tls": "", "influxdbVersion": "2.0", "url": "http://localhost:8086", "timeout": "10",
@@ -217,7 +224,8 @@ def bauen():
     def befehl(g, pre, geraet, z, eingang_name=None):
         if eingang_name:
             g.link_in(f"{pre}-bef-in", eingang_name, 0, z, [f"{pre}-bef"])
-        g.funktion(f"{pre}-bef", "Befehl verteilen", 1, z, code("befehl.js", geraet), 1, [[f"{pre}-bef-ad"]])
+        g.funktion(f"{pre}-bef", "Befehl verteilen", 1, z, code("befehl.js", geraet), 1,
+                   [[f"{pre}-bef-ad"] + (["varta-bef"] if geraet == "batterie" else [])])
         g.funktion(f"{pre}-bef-ad", f"Adapter {geraet}: senden (Vorlage)", 2, z, code("adapter_befehl_vorlage.js", geraet))
 
     t = f.tab("tab-pv", "☀️ PV & Netz",
@@ -236,6 +244,18 @@ def bauen():
     befehl(g, "bat", "batterie", 1, "Befehl Batterie")
     g = t.gruppe("grp-bat-ad", "Adapter Batterie", "Vorlage: { soc_pct, leistung_W } mit leistung_W > 0 Entladen, < 0 Laden")
     adapter_lesen(g, "bat", "batterie", 1)
+    g = t.gruppe("grp-varta", "Adapter VARTA (Modbus TCP)",
+                 "Alle 10 s Register 1064–1078 lesen → Batterie (BATTERIE_ADAPTER = varta) und Netz (NETZ_ADAPTER = varta); "
+                 "Befehle nimmt der VARTA nicht an",
+                 "Host: VARTA_HOST, Unit: VARTA_UNIT. Registerliste und Vorzeichen: docs/geraete-adapter.md#varta-speicher")
+    g.inject("varta-inj", "alle 10 s", 0, 1, ["varta"], wiederholen=10, verzoegerung="12")
+    g.funktion("varta", "VARTA abfragen / auswerten", 1, 1, code("varta.js"), 2, [["varta-mb"], ["varta-mw"]])
+    g.knoten_hinzu({"id": "varta-mb", "type": "modbus-flex-getter", "name": "VARTA lesen", "showStatusActivities": False,
+                    "showErrors": True, "showWarnings": True, "logIOActivities": False, "server": "modbus-varta",
+                    "useIOFile": False, "ioFile": "", "useIOForPayload": False, "emptyMsgOnFail": False,
+                    "keepMsgProperties": True, "delayOnStart": False, "startDelayTime": "", "wires": [["varta"], []]}, 2, 1)
+    g.link_out("varta-mw", "→ Messwerte", 2, 2)
+    g.funktion("varta-bef", "VARTA: Befehl (nur Anzeige)", 1, 3, code("varta_befehl.js"))
 
     t = f.tab("tab-auto", "🚗 Auto",
               "Ladeplanung (bis 25 % sofort, 50 % sicher zur Abfahrt, bis 80 % in günstigen Stunden, PV-Laden), "

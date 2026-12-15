@@ -340,3 +340,43 @@ test('Preise, Prognose, Wetter: eine HTML-Seite statt JSON wird verworfen, ohne 
     assert.equal(lauf('prognose.js', { msg: { payload: [{ antwort: html, flaeche: { kwp: 5 } }] } }).ergebnis[0], null);
     assert.equal(lauf('wetter.js', { msg: { payload: html, statusCode: 200 } }).ergebnis, null);
 });
+
+// ── VARTA (Modbus TCP), Registerwerte vom 15.12.2026 ──
+const VARTA_REG = [3, 3, 65122, 65067, 10, 63619, 192, 1761, 0, 0, 61536, 4000, 56793, 0, 65531];   // 1064 … 1078
+const VARTA_ENV = { BATTERIE_QUELLE: 'geraet', BATTERIE_ADAPTER: 'varta', NETZ_QUELLE: 'geraet', NETZ_ADAPTER: 'varta' };
+
+test('VARTA: Anfrage nur mit gewähltem Adapter, Auswertung in EMS-Vorzeichen', () => {
+    assert.deepEqual(lauf('varta.js', { env: {} }).ergebnis, [null, null]);
+    const a = lauf('varta.js', { env: VARTA_ENV }).ergebnis[0];
+    assert.deepEqual([a.payload.fc, a.payload.address, a.payload.quantity, a.schritt], [3, 1064, 15, 'antwort']);
+    const r = lauf('varta.js', { env: VARTA_ENV, msg: { schritt: 'antwort', payload: VARTA_REG } }).ergebnis[1];
+    const b = r.find(m => m.geraet === 'batterie').payload;
+    assert.equal(b.soc_pct, 10);
+    assert.equal(b.leistung_W, 414);                  // VARTA −414 W (entlädt) → EMS +414 W
+    assert.equal(b.zustand, 'Entladen');
+    assert.equal(b.kapazitaet_Wh, 17610);
+    assert.deepEqual([b.max_laden_W, b.max_entladen_W], [4000, 4000]);
+    assert.equal(r[r.length - 1].geraet, 'netz');      // Netz zuletzt (Hausbilanz)
+    assert.equal(r[r.length - 1].payload.bezug_W, -5);
+});
+
+test('VARTA: nur Batterie, Vorzeichen des Netzes umkehrbar, unplausible Antwort verworfen', () => {
+    const nurBatt = lauf('varta.js', { env: { BATTERIE_QUELLE: 'geraet', BATTERIE_ADAPTER: 'varta' }, msg: { schritt: 'antwort', payload: VARTA_REG } });
+    assert.deepEqual(nurBatt.ergebnis[1].map(m => m.geraet), ['batterie']);
+    const umgekehrt = lauf('varta.js', { env: Object.assign({ VARTA_NETZ_VORZEICHEN: '-1' }, VARTA_ENV), msg: { schritt: 'antwort', payload: VARTA_REG } });
+    assert.equal(umgekehrt.ergebnis[1].pop().payload.bezug_W, 5);
+    const kaputt = VARTA_REG.slice(); kaputt[4] = 250;
+    const r = lauf('varta.js', { env: VARTA_ENV, msg: { schritt: 'antwort', payload: kaputt } });
+    assert.deepEqual(r.ergebnis, [null, null]);
+    assert.match(r.warnungen[0], /unplausibler Ladestand/);
+});
+
+test('VARTA: Vorlage schweigt, Befehl wird nur angezeigt', () => {
+    const v = lauf('adapter_lesen_vorlage.js', { geraet: 'batterie', env: VARTA_ENV });
+    assert.equal(v.ergebnis, null);
+    assert.equal(v.warnungen.length, 0);
+    const bf = lauf('varta_befehl.js', { env: VARTA_ENV, msg: { befehl: { modus: 'laden', leistung_W: 3000 } } });
+    assert.equal(bf.ergebnis, null);
+    assert.match(bf.status.text, /nicht umsetzbar \(VARTA\): laden 3000 W/);
+    assert.match(bf.warnungen[0], /keine Befehle/);
+});

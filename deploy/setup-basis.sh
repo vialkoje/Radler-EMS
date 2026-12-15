@@ -113,6 +113,8 @@ EOF
 fi
 (cd "$HOME/.node-red" && npm install --no-fund --no-audit --omit=dev @node-red/node-red-contrib-influxdb 2>/dev/null \
    || npm install --no-fund --no-audit --omit=dev node-red-contrib-influxdb)
+# Modbus TCP für Geräte-Adapter (z. B. VARTA-Speicher, Wechselrichter, Wallboxen)
+(cd "$HOME/.node-red" && npm install --no-fund --no-audit --omit=dev node-red-contrib-modbus)
 sudo systemctl start nodered.service
 
 # ---------------------------------------------------------------- Abschluss

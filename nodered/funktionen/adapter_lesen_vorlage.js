@@ -18,6 +18,12 @@
 
 const QUELLE_VAR = { pv: 'PV_QUELLE', bkw: 'BKW_QUELLE', netz: 'NETZ_QUELLE', batterie: 'BATTERIE_QUELLE', wallbox: 'WALLBOX_QUELLE',
     auto: 'AUTO_QUELLE', wp: 'WP_QUELLE' }[GERAET];
+// Ist für dieses Gerät ein fertiger Adapter gewählt (z. B. BATTERIE_ADAPTER = varta), tut die Vorlage nichts.
+const ADAPTER_VAR = { batterie: 'BATTERIE_ADAPTER', netz: 'NETZ_ADAPTER' }[GERAET];
+if (ADAPTER_VAR && (env.get(ADAPTER_VAR) || 'vorlage') !== 'vorlage') {
+    node.status({ fill: 'grey', shape: 'ring', text: `${ADAPTER_VAR} = ${env.get(ADAPTER_VAR)}: Vorlage nicht aktiv` });
+    return null;
+}
 if ((env.get(QUELLE_VAR) || 'simulator') !== 'geraet') {
     node.status({ fill: 'grey', shape: 'ring', text: 'nicht aktiv (' + QUELLE_VAR + ' ≠ geraet)' });
     return null;

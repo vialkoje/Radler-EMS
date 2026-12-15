@@ -14,6 +14,8 @@ dieser Tabelle. Im Code liest jede Regel ihre Werte mit `env.get('NAME')`.
 | `BKW_QUELLE` | `aus` | Balkonkraftwerk: `aus` (nicht vorhanden), `simulator`, `geraet` |
 | `AUTO_QUELLE` | `simulator` | zusätzlich `manuell` (Ladestand über `/radler/auto?soc=`) |
 | `SIM_ZUFALL` | `an` | `aus`: Simulator ohne Zufall |
+| `BATTERIE_ADAPTER`, `NETZ_ADAPTER` | `vorlage` | fertiger Adapter statt der Vorlage: `varta` (siehe [Geräte-Adapter](geraete-adapter.md#varta-speicher)) |
+| `VARTA_HOST`, `VARTA_UNIT`, `VARTA_NETZ_VORZEICHEN` | –, `1`, `1` | VARTA-Speicher über Modbus TCP |
 
 ## Modi
 

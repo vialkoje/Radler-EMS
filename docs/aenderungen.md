@@ -4,6 +4,7 @@ Neueste zuerst. Was aus Haus-EMS übernommen ist, steht mit dessen Flow-Stand da
 
 | Datum | Änderung | aus Haus-EMS | Doku |
 |---|---|---|---|
+| 15.12.2026 | **Adapter VARTA-Speicher** (Modbus TCP): Batterie und Netzzähler lesen, Befehle nur anzeigen; Adapter-Wahl `BATTERIE_ADAPTER` / `NETZ_ADAPTER`; Palette `node-red-contrib-modbus` | Modbus-Timeout 3 s (flows-33) | [Geräte-Adapter](geraete-adapter.md#varta-speicher) |
 | 28.11.2026 | **Warmwasser in günstigen Stunden** (`WW_GUENSTIG`, Standard `beobachten`); Simulator mit Warmwasserspeicher (`wp.ww_C`), Grafana-Kurve „Warmwasser“ | flows-34 | [Wärmepumpe](waermepumpe.md#warmwasser) |
 | 28.11.2026 | Regeln für Adapter aus den Fehlern in Haus-EMS (Modbus-Timeout, Leistung in jedem Zustand, Antwort prüfen, Change-Knoten) | flows-28, flows-33 | [Geräte-Adapter](geraete-adapter.md#lehren-aus-haus-ems-fehler-die-dort-im-betrieb-aufgetreten-sind) |
 | 25.11.2026 | Grundinstallation ohne Grafana-Datenquelle mit dem InfluxDB-Admin-Token | – | [InfluxDB und Grafana](influxdb-grafana.md#tokens) |
